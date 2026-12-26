@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#172b4d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="매장 계산기">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>매장 바코드 계산기</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;color:#172033;background:#f3f5f8}
+*{box-sizing:border-box}body{margin:0;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom);max-width:600px;margin-inline:auto}
+header{padding:22px 4px 14px}h1{font-size:24px;margin:0 0 5px}.sub{color:#657187;font-size:13px}
+.panel{background:white;border:1px solid #e1e6ee;border-radius:15px;padding:15px;margin:10px 0;box-shadow:0 2px 8px #172b4d0a}
+h2{font-size:16px;margin:0 0 12px}.row{display:flex;gap:8px;margin:8px 0}.row>*{min-width:0;flex:1}
+input{width:100%;padding:12px;border:1px solid #d7deea;border-radius:9px;font-size:16px;background:#fff}
+button{border:0;border-radius:10px;padding:12px;font-size:15px;font-weight:650;background:#e9edf4;color:#172033}
+button.primary{background:#172b4d;color:#fff}button.danger{background:#fff0f0;color:#b42318}
+button:disabled{opacity:.45}
+#reader{width:100%;overflow:hidden;border-radius:12px}#reader video{border-radius:12px}
+.muted{color:#748096;font-size:12px}.product,.cartline{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid #edf0f4}
+.name{font-weight:650}.small{font-size:12px;color:#748096;margin-top:3px}.money{font-weight:700;white-space:nowrap}
+.qty{display:flex;align-items:center;gap:5px}.qty button{padding:7px 11px}
+.total{display:flex;justify-content:space-between;align-items:center;padding:14px 0 4px;font-weight:700}.total strong{font-size:25px}
+#message{min-height:20px;color:#2357a5;font-size:13px;margin-top:8px}
+footer{font-size:11px;color:#788397;line-height:1.5;padding:12px 4px 25px}
+</style>
+</head>
+<body>
+<header><h1>매장 바코드 계산기</h1><div class="sub">카메라로 스캔하고 상품 금액을 자동 합산합니다.</div></header>
+<section class="panel">
+<h2>① 바코드 스캔</h2>
+<div class="row"><input id="barcode" placeholder="바코드 번호 입력" inputmode="numeric"><button class="primary" id="addCode" style="flex:0 0 76px">추가</button></div>
+<div class="row"><button class="primary" id="startScan">📷 카메라 스캔 시작</button><button id="stopScan" disabled>스캔 종료</button></div>
+<div id="reader" hidden></div><div class="muted">처음 사용할 때 카메라 접근을 허용해 주세요. 바코드를 등록한 뒤 스캔할 수 있습니다.</div>
+<div id="message" role="status"></div>
+</section>
+<section class="panel">
+<h2>② 장바구니 <span class="muted" id="cartCount">0종</span></h2>
+<div id="cart"><div class="muted">아직 담긴 상품이 없습니다.</div></div>
+<div class="total"><span>합계</span><strong id="total">0원</strong></div>
+<div class="row"><button id="emptyCart">비우기</button><button class="primary" id="finish">계산 완료</button></div>
+</section>
+<section class="panel">
+<h2>③ 상품 등록 / 관리</h2>
+<input id="newBarcode" placeholder="상품 바코드 번호" inputmode="numeric">
+<div class="row"><input id="newName" placeholder="상품명"><input id="newPrice" type="number" min="0" placeholder="가격(원)"></div>
+<button class="primary" id="saveProduct" style="width:100%">상품 등록 또는 가격 수정</button>
+<div class="row"><input id="filter" placeholder="등록 상품 검색"></div>
+<div id="productList"></div>
+</section>
+<footer>상품 정보와 장바구니는 이 기기의 브라우저 저장공간에 보관됩니다. 다른 기기와 자동 공유되지 않습니다. 이 앱은 금액 계산용이며 카드 승인·현금영수증·세금계산 기능은 없습니다. 정식 매장 운영 전 실제 상품 바코드로 충분히 테스트하세요.</footer>
+<script src="https://unpkg.com/html5-qrcode@2.3.9/html5-qrcode.min.js"></script>
+<script>
+(()=> {
+const $=id=>document.getElementById(id), fmt=n=>Math.round(n).toLocaleString('ko-KR')+'원';
+let products={},cart={},scanner=null,scanning=false,lastCode='',lastTime=0;
+try{products=JSON.parse(localStorage.getItem('store_products_v1')||'{}')}catch(e){}
+const say=t=>$('message').textContent=t;
+const persist=()=>localStorage.setItem('store_products_v1',JSON.stringify(products));
+function draw(){
+ const items=Object.entries(cart);$('cartCount').textContent=items.length+'종';
+ $('cart').innerHTML=items.length?items.map(([code,p])=>`<div class="cartline"><div style="min-width:0;flex:1"><div class="name">${safe(p.name)}</div><div class="small">${safe(code)} · ${fmt(p.price)}</div></div><div class="qty"><button data-dec="${safe(code)}">−</button><b>${p.qty}</b><button data-inc="${safe(code)}">+</button></div><b class="money">${fmt(p.price*p.qty)}</b></div>`).join(''):'<div class="muted">아직 담긴 상품이 없습니다.</div>';
+ $('total').textContent=fmt(items.reduce((s,[,p])=>s+p.price*p.qty,0));
+ let q=$('filter').value.toLowerCase();let list=Object.entries(products).filter(([c,p])=>(c+' '+p.name).toLowerCase().includes(q));
+ $('productList').innerHTML=list.length?list.map(([c,p])=>`<div class="product"><div style="min-width:0"><div class="name">${safe(p.name)}</div><div class="small">${safe(c)} · ${fmt(p.price)}</div></div><div class="row" style="flex:0 0 auto;margin:0"><button data-edit="${safe(c)}">수정</button><button class="danger" data-del="${safe(c)}">삭제</button></div></div>`).join(''):'<div class="muted">등록된 상품이 없습니다.</div>';
+}
+function safe(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function add(code){
+ code=String(code||'').trim();if(!code)return;
+ let p=products[code];if(!p){$('newBarcode').value=code;say('등록되지 않은 바코드입니다. 상품 정보를 등록해 주세요.');$('newName').focus();return}
+ if(!cart[code])cart[code]={...p,qty:0};cart[code].qty++;$('barcode').value='';draw();say(p.name+' 추가됨');
+}
+$('addCode').onclick=()=>add($('barcode').value);
+$('barcode').addEventListener('keydown',e=>{if(e.key==='Enter')add(e.target.value)});
+$('saveProduct').onclick=()=>{
+ let c=$('newBarcode').value.trim(),n=$('newName').value.trim(),v=$('newPrice').value;
+ if(!c||!n||v===''||!Number.isFinite(Number(v))||Number(v)<0){say('바코드, 상품명, 가격을 모두 정확히 입력하세요.');return}
+ products[c]={name:n,price:Number(v)};persist();$('newBarcode').value='';$('newName').value='';$('newPrice').value='';draw();say('상품이 저장되었습니다.');
+};
+$('productList').onclick=e=>{
+ let b=e.target.closest('button');if(!b)return;let c=b.dataset.edit||b.dataset.del;
+ if(b.dataset.edit){let p=products[c];$('newBarcode').value=c;$('newName').value=p.name;$('newPrice').value=p.price;say('수정 후 상품 등록을 눌러 저장하세요.')}
+ if(b.dataset.del&&confirm('상품을 삭제할까요?')){delete products[c];persist();draw();say('상품을 삭제했습니다.')}
+};
+$('filter').oninput=draw;
+$('cart').onclick=e=>{let b=e.target.closest('button');if(!b)return;let c=b.dataset.inc||b.dataset.dec;if(!cart[c])return;if(b.dataset.inc)cart[c].qty++;else cart[c].qty--;if(cart[c].qty<=0)delete cart[c];draw()};
+$('emptyCart').onclick=()=>{if(confirm('장바구니를 비울까요?')){cart={};draw();say('장바구니를 비웠습니다.')}};
+$('finish').onclick=()=>{let sum=Object.values(cart).reduce((s,p)=>s+p.price*p.qty,0);if(!sum){say('계산할 상품이 없습니다.');return}if(confirm('총 '+fmt(sum)+' 계산을 완료할까요?')){cart={};draw();say('계산 완료. 실제 결제 승인은 처리되지 않았습니다.')}};
+$('startScan').onclick=async()=>{
+ if(!window.Html5Qrcode){say('스캔 모듈을 불러오지 못했습니다. 인터넷 연결을 확인하세요.');return}
+ if(!window.isSecureContext){say('카메라 사용에는 HTTPS 주소가 필요합니다.');return}
+ try{
+  $('reader').hidden=false;scanner=new Html5Qrcode('reader');
+  await scanner.start({facingMode:'environment'},{fps:12,qrbox:{width:280,height:130},aspectRatio:1.7,
+   formatsToSupport:[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A,Html5QrcodeSupportedFormats.UPC_E,Html5QrcodeSupportedFormats.CODE_128,Html5QrcodeSupportedFormats.CODE_39,Html5QrcodeSupportedFormats.ITF]},
+   text=>{let now=Date.now();if(text!==lastCode||now-lastTime>1800){lastCode=text;lastTime=now;add(text)}},()=>{});
+  scanning=true;$('startScan').disabled=true;$('stopScan').disabled=false;say('카메라가 켜졌습니다. 바코드를 화면에 맞춰 주세요.');
+ }catch(e){$('reader').hidden=true;say('카메라를 시작할 수 없습니다. Safari 권한과 HTTPS 연결을 확인하세요. '+e)}
+};
+$('stopScan').onclick=async()=>{if(scanner&&scanning){try{await scanner.stop();await scanner.clear()}catch(e){}scanning=false;scanner=null}$('reader').hidden=true;$('startScan').disabled=false;$('stopScan').disabled=true;say('스캔을 종료했습니다.')};
+draw();
+})();
+</script>
+<script>if('serviceWorker' in navigator && location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}</script>
+</body></html>
