@@ -95,9 +95,45 @@ $('startScan').onclick=async()=>{
  if(!window.isSecureContext){say('카메라 사용에는 HTTPS 주소가 필요합니다.');return}
  try{
   $('reader').hidden=false;scanner=new Html5Qrcode('reader');
-  await scanner.start({facingMode:'environment'},{fps:12,qrbox:{width:280,height:130},aspectRatio:1.7,
-   formatsToSupport:[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A,Html5QrcodeSupportedFormats.UPC_E,Html5QrcodeSupportedFormats.CODE_128,Html5QrcodeSupportedFormats.CODE_39,Html5QrcodeSupportedFormats.ITF]},
-   text=>{let now=Date.now();if(text!==lastCode||now-lastTime>1800){lastCode=text;lastTime=now;add(text)}},()=>{});
+  await scanner.start(
+  { facingMode: { ideal: 'environment' } },
+  {
+    fps: 18,
+
+    qrbox: (viewfinderWidth, viewfinderHeight) => {
+      const width = Math.floor(viewfinderWidth * 0.96);
+      const height = Math.min(
+        190,
+        Math.floor(viewfinderHeight * 0.62)
+      );
+      return { width, height };
+    },
+
+    disableFlip: false,
+
+    formatsToSupport: [
+      Html5QrcodeSupportedFormats.EAN_13,
+      Html5QrcodeSupportedFormats.EAN_8,
+      Html5QrcodeSupportedFormats.UPC_A,
+      Html5QrcodeSupportedFormats.UPC_E,
+      Html5QrcodeSupportedFormats.CODE_128,
+      Html5QrcodeSupportedFormats.CODE_39,
+      Html5QrcodeSupportedFormats.ITF
+    ]
+  },
+
+  (text) => {
+    let now = Date.now();
+
+    if (text !== lastCode || now - lastTime > 1800) {
+      lastCode = text;
+      lastTime = now;
+      add(text);
+    }
+  },
+
+  (error) => {}
+);
   scanning=true;$('startScan').disabled=true;$('stopScan').disabled=false;say('카메라가 켜졌습니다. 바코드를 화면에 맞춰 주세요.');
  }catch(e){$('reader').hidden=true;say('카메라를 시작할 수 없습니다. Safari 권한과 HTTPS 연결을 확인하세요. '+e)}
 };
