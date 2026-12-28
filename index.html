@@ -1,145 +1,64 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#172b4d">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="매장 계산기">
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-192.png">
-<title>매장 바코드 계산기</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17382c"><title>바코드 계산기</title>
 <style>
-:root{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;color:#172033;background:#f3f5f8}
-*{box-sizing:border-box}body{margin:0;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom);max-width:600px;margin-inline:auto}
-header{padding:22px 4px 14px}h1{font-size:24px;margin:0 0 5px}.sub{color:#657187;font-size:13px}
-.panel{background:white;border:1px solid #e1e6ee;border-radius:15px;padding:15px;margin:10px 0;box-shadow:0 2px 8px #172b4d0a}
-h2{font-size:16px;margin:0 0 12px}.row{display:flex;gap:8px;margin:8px 0}.row>*{min-width:0;flex:1}
-input{width:100%;padding:12px;border:1px solid #d7deea;border-radius:9px;font-size:16px;background:#fff}
-button{border:0;border-radius:10px;padding:12px;font-size:15px;font-weight:650;background:#e9edf4;color:#172033}
-button.primary{background:#172b4d;color:#fff}button.danger{background:#fff0f0;color:#b42318}
-button:disabled{opacity:.45}
-#reader{width:100%;overflow:hidden;border-radius:12px}#reader video{border-radius:12px}
-.muted{color:#748096;font-size:12px}.product,.cartline{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid #edf0f4}
-.name{font-weight:650}.small{font-size:12px;color:#748096;margin-top:3px}.money{font-weight:700;white-space:nowrap}
-.qty{display:flex;align-items:center;gap:5px}.qty button{padding:7px 11px}
-.total{display:flex;justify-content:space-between;align-items:center;padding:14px 0 4px;font-weight:700}.total strong{font-size:25px}
-#message{min-height:20px;color:#2357a5;font-size:13px;margin-top:8px}
-footer{font-size:11px;color:#788397;line-height:1.5;padding:12px 4px 25px}
-</style>
-</head>
+:root{--green:#176b4b;--ink:#17231e;--muted:#68756e;--line:#e1e8e3;--bg:#f3f6f3}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif}
+header{background:#17382c;color:white;padding:20px}header small{color:#c4d7cb}h1{font-size:22px;margin:5px 0 0}
+main{max-width:680px;margin:auto;padding:14px 14px 36px}.panel{background:white;border:1px solid var(--line);border-radius:17px;padding:15px;margin:12px 0}
+.total{font-size:34px;font-weight:800;margin:5px 0}.muted,.note{color:var(--muted);font-size:12px;line-height:1.5}
+.camera{position:relative;background:#111;border-radius:16px;overflow:hidden;min-height:220px}
+video{width:100%;display:block;max-height:380px;object-fit:cover}.frame{position:absolute;left:10%;right:10%;top:37%;height:26%;border:2px solid #69e6a0;border-radius:12px;box-shadow:0 0 0 999px #0004;pointer-events:none}
+.cammsg{position:absolute;bottom:10px;left:0;right:0;text-align:center;color:white;font-size:12px;text-shadow:0 1px 3px black}
+.row{display:flex;gap:8px;align-items:center}.row>*{min-width:0}.btn{border:0;border-radius:11px;padding:12px 14px;font-weight:700;background:#e7eee9;color:var(--ink);font-size:14px}.primary{background:var(--green);color:white;flex:1}.danger{background:#fff0ef;color:#a8322b}.btn:disabled{opacity:.45}
+.controls{display:flex;gap:8px;margin:10px 0}input{width:100%;border:1px solid #d6dfd9;border-radius:10px;padding:12px;font-size:16px}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.status{font-size:13px;color:var(--muted);min-height:20px;margin:8px 2px}.good{color:var(--green);font-weight:700}.bad{color:#b33a32}
+.item{display:flex;justify-content:space-between;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}.item strong{font-size:14px}.item small{display:block;color:var(--muted);font-size:11px;margin-top:4px}.right{text-align:right;white-space:nowrap}
+.mini{border:1px solid var(--line);background:#f8faf8;border-radius:7px;padding:5px 8px;margin:5px 0 0 3px}.hidden{display:none!important}
+</style></head>
 <body>
-<header><h1>매장 바코드 계산기</h1><div class="sub">카메라로 스캔하고 상품 금액을 자동 합산합니다.</div></header>
-<section class="panel">
-<h2>① 바코드 스캔</h2>
-<div class="row"><input id="barcode" placeholder="바코드 번호 입력" inputmode="numeric"><button class="primary" id="addCode" style="flex:0 0 76px">추가</button></div>
-<div class="row"><button class="primary" id="startScan">📷 카메라 스캔 시작</button><button id="stopScan" disabled>스캔 종료</button></div>
-<div id="reader" hidden></div><div class="muted">처음 사용할 때 카메라 접근을 허용해 주세요. 바코드를 등록한 뒤 스캔할 수 있습니다.</div>
-<div id="message" role="status"></div>
-</section>
-<section class="panel">
-<h2>② 장바구니 <span class="muted" id="cartCount">0종</span></h2>
-<div id="cart"><div class="muted">아직 담긴 상품이 없습니다.</div></div>
-<div class="total"><span>합계</span><strong id="total">0원</strong></div>
-<div class="row"><button id="emptyCart">비우기</button><button class="primary" id="finish">계산 완료</button></div>
-</section>
-<section class="panel">
-<h2>③ 상품 등록 / 관리</h2>
-<input id="newBarcode" placeholder="상품 바코드 번호" inputmode="numeric">
-<div class="row"><input id="newName" placeholder="상품명"><input id="newPrice" type="number" min="0" placeholder="가격(원)"></div>
-<button class="primary" id="saveProduct" style="width:100%">상품 등록 또는 가격 수정</button>
-<div class="row"><input id="filter" placeholder="등록 상품 검색"></div>
-<div id="productList"></div>
-</section>
-<footer>상품 정보와 장바구니는 이 기기의 브라우저 저장공간에 보관됩니다. 다른 기기와 자동 공유되지 않습니다. 이 앱은 금액 계산용이며 카드 승인·현금영수증·세금계산 기능은 없습니다. 정식 매장 운영 전 실제 상품 바코드로 충분히 테스트하세요.</footer>
-<script src="https://unpkg.com/html5-qrcode@2.3.9/html5-qrcode.min.js"></script>
-<script>
-(()=> {
-const $=id=>document.getElementById(id), fmt=n=>Math.round(n).toLocaleString('ko-KR')+'원';
-let products={},cart={},scanner=null,scanning=false,lastCode='',lastTime=0;
-try{products=JSON.parse(localStorage.getItem('store_products_v1')||'{}')}catch(e){}
-const say=t=>$('message').textContent=t;
-const persist=()=>localStorage.setItem('store_products_v1',JSON.stringify(products));
-function draw(){
- const items=Object.entries(cart);$('cartCount').textContent=items.length+'종';
- $('cart').innerHTML=items.length?items.map(([code,p])=>`<div class="cartline"><div style="min-width:0;flex:1"><div class="name">${safe(p.name)}</div><div class="small">${safe(code)} · ${fmt(p.price)}</div></div><div class="qty"><button data-dec="${safe(code)}">−</button><b>${p.qty}</b><button data-inc="${safe(code)}">+</button></div><b class="money">${fmt(p.price*p.qty)}</b></div>`).join(''):'<div class="muted">아직 담긴 상품이 없습니다.</div>';
- $('total').textContent=fmt(items.reduce((s,[,p])=>s+p.price*p.qty,0));
- let q=$('filter').value.toLowerCase();let list=Object.entries(products).filter(([c,p])=>(c+' '+p.name).toLowerCase().includes(q));
- $('productList').innerHTML=list.length?list.map(([c,p])=>`<div class="product"><div style="min-width:0"><div class="name">${safe(p.name)}</div><div class="small">${safe(c)} · ${fmt(p.price)}</div></div><div class="row" style="flex:0 0 auto;margin:0"><button data-edit="${safe(c)}">수정</button><button class="danger" data-del="${safe(c)}">삭제</button></div></div>`).join(''):'<div class="muted">등록된 상품이 없습니다.</div>';
-}
-function safe(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function add(code){
- code=String(code||'').trim();if(!code)return;
- let p=products[code];if(!p){$('newBarcode').value=code;say('등록되지 않은 바코드입니다. 상품 정보를 등록해 주세요.');$('newName').focus();return}
- if(!cart[code])cart[code]={...p,qty:0};cart[code].qty++;$('barcode').value='';draw();say(p.name+' 추가됨');
-}
-$('addCode').onclick=()=>add($('barcode').value);
-$('barcode').addEventListener('keydown',e=>{if(e.key==='Enter')add(e.target.value)});
-$('saveProduct').onclick=()=>{
- let c=$('newBarcode').value.trim(),n=$('newName').value.trim(),v=$('newPrice').value;
- if(!c||!n||v===''||!Number.isFinite(Number(v))||Number(v)<0){say('바코드, 상품명, 가격을 모두 정확히 입력하세요.');return}
- products[c]={name:n,price:Number(v)};persist();$('newBarcode').value='';$('newName').value='';$('newPrice').value='';draw();say('상품이 저장되었습니다.');
-};
-$('productList').onclick=e=>{
- let b=e.target.closest('button');if(!b)return;let c=b.dataset.edit||b.dataset.del;
- if(b.dataset.edit){let p=products[c];$('newBarcode').value=c;$('newName').value=p.name;$('newPrice').value=p.price;say('수정 후 상품 등록을 눌러 저장하세요.')}
- if(b.dataset.del&&confirm('상품을 삭제할까요?')){delete products[c];persist();draw();say('상품을 삭제했습니다.')}
-};
-$('filter').oninput=draw;
-$('cart').onclick=e=>{let b=e.target.closest('button');if(!b)return;let c=b.dataset.inc||b.dataset.dec;if(!cart[c])return;if(b.dataset.inc)cart[c].qty++;else cart[c].qty--;if(cart[c].qty<=0)delete cart[c];draw()};
-$('emptyCart').onclick=()=>{if(confirm('장바구니를 비울까요?')){cart={};draw();say('장바구니를 비웠습니다.')}};
-$('finish').onclick=()=>{let sum=Object.values(cart).reduce((s,p)=>s+p.price*p.qty,0);if(!sum){say('계산할 상품이 없습니다.');return}if(confirm('총 '+fmt(sum)+' 계산을 완료할까요?')){cart={};draw();say('계산 완료. 실제 결제 승인은 처리되지 않았습니다.')}};
-$('startScan').onclick=async()=>{
- if(!window.Html5Qrcode){say('스캔 모듈을 불러오지 못했습니다. 인터넷 연결을 확인하세요.');return}
- if(!window.isSecureContext){say('카메라 사용에는 HTTPS 주소가 필요합니다.');return}
- try{
-  $('reader').hidden=false;scanner=new Html5Qrcode('reader');
-  await scanner.start(
-  { facingMode: { ideal: 'environment' } },
-  {
-    fps: 18,
-
-    qrbox: (viewfinderWidth, viewfinderHeight) => {
-      const width = Math.floor(viewfinderWidth * 0.96);
-      const height = Math.min(
-        190,
-        Math.floor(viewfinderHeight * 0.62)
-      );
-      return { width, height };
-    },
-
-    disableFlip: false,
-
-    formatsToSupport: [
-      Html5QrcodeSupportedFormats.EAN_13,
-      Html5QrcodeSupportedFormats.EAN_8,
-      Html5QrcodeSupportedFormats.UPC_A,
-      Html5QrcodeSupportedFormats.UPC_E,
-      Html5QrcodeSupportedFormats.CODE_128,
-      Html5QrcodeSupportedFormats.CODE_39,
-      Html5QrcodeSupportedFormats.ITF
-    ]
-  },
-
-  (text) => {
-    let now = Date.now();
-
-    if (text !== lastCode || now - lastTime > 1800) {
-      lastCode = text;
-      lastTime = now;
-      add(text);
-    }
-  },
-
-  (error) => {}
-);
-  scanning=true;$('startScan').disabled=true;$('stopScan').disabled=false;say('카메라가 켜졌습니다. 바코드를 화면에 맞춰 주세요.');
- }catch(e){$('reader').hidden=true;say('카메라를 시작할 수 없습니다. Safari 권한과 HTTPS 연결을 확인하세요. '+e)}
-};
-$('stopScan').onclick=async()=>{if(scanner&&scanning){try{await scanner.stop();await scanner.clear()}catch(e){}scanning=false;scanner=null}$('reader').hidden=true;$('startScan').disabled=false;$('stopScan').disabled=true;say('스캔을 종료했습니다.')};
-draw();
-})();
-</script>
-<script>if('serviceWorker' in navigator && location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}</script>
-</body></html>
+<header><small>SMARTPHONE BARCODE SCANNER</small><h1>바코드 계산기</h1></header>
+<main>
+<section class="panel"><div class="muted">현재 누적 합계</div><div class="total" id="total">₩0</div><div class="row" style="justify-content:space-between"><span class="muted" id="count">0개 상품</span><button class="btn danger" id="clear">계산 초기화</button></div></section>
+<div class="camera"><video id="video" playsinline muted></video><div class="frame"></div><div class="cammsg" id="cammsg">카메라 시작을 눌러 주세요</div></div>
+<div class="controls"><button class="btn primary" id="start">카메라 시작</button><button class="btn" id="stop" disabled>정지</button><button class="btn" id="torch" disabled>조명</button></div>
+<div class="status" id="status">지원: EAN-13, EAN-8, UPC-A/E, CODE-128, CODE-39, ITF 등</div>
+<section class="panel"><b>바코드 직접 입력</b><div class="row" style="margin-top:10px"><input id="manual" placeholder="바코드 번호 입력"><button class="btn primary" id="lookup" style="flex:0 0 auto">조회</button></div></section>
+<section class="panel"><b>상품 등록 / 가격 수정</b>
+<label>바코드 번호</label><input id="code" placeholder="스캔하면 자동 입력됩니다">
+<label>상품명</label><input id="name" placeholder="예: 사료 샘플">
+<div class="grid"><div><label>판매 가격 (원)</label><input id="price" type="number" min="0" inputmode="numeric" placeholder="2500"></div><div><label>수량</label><input id="qty" type="number" min="1" value="1" inputmode="numeric"></div></div>
+<div class="controls"><button class="btn primary" id="save">상품 저장</button><button class="btn" id="add">저장 후 담기</button></div>
+<p class="note">처음 스캔한 상품은 상품명과 가격을 등록해 주세요. 이후 같은 바코드를 읽으면 자동으로 합계에 추가됩니다. 상품 정보는 현재 스마트폰 브라우저에 저장됩니다.</p></section>
+<section class="panel"><b>이번 계산 내역</b><div id="cart" class="note" style="margin-top:10px">아직 스캔한 상품이 없습니다.</div></section>
+<section class="panel"><b>상품목록 백업 및 복원</b><div class="controls"><button class="btn" id="export">내보내기</button><button class="btn" id="import">가져오기</button><input id="file" class="hidden" type="file" accept=".json,application/json"></div><div class="row" style="justify-content:space-between"><span class="note" id="dbcount">등록 상품 0개</span><button class="btn danger" id="delete">상품목록 삭제</button></div><p class="note">기기 변경이나 브라우저 데이터 삭제에 대비해 상품목록을 백업하세요.</p></section>
+<p class="note">카메라는 HTTPS 웹주소에서만 작동합니다. 최초 실행 시 인터넷 연결이 필요합니다.</p>
+</main>
+<script type="module">
+import {BrowserMultiFormatReader,DecodeHintType,BarcodeFormat} from 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/+esm';
+const $=id=>document.getElementById(id),fmt=n=>'₩'+Number(n||0).toLocaleString('ko-KR');
+let products={};try{products=JSON.parse(localStorage.getItem('bc_products')||'{}')}catch{}
+let cart={},reader,controls,track,running=false,last='',lastTime=0,audio;
+function dbsave(){localStorage.setItem('bc_products',JSON.stringify(products));$('dbcount').textContent=`등록 상품 ${Object.keys(products).length}개`}
+function beep(){try{audio ||= new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();let o=audio.createOscillator(),g=audio.createGain();o.frequency.value=1750;g.gain.setValueAtTime(.001,audio.currentTime);g.gain.exponentialRampToValueAtTime(.16,audio.currentTime+.01);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.14);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.15)}catch{}}
+function status(t,c=''){ $('status').textContent=t;$('status').className='status '+c}
+function esc(s){return String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))}
+function render(){let total=0,count=0,items=Object.entries(cart);$('cart').innerHTML=items.length?items.map(([c,p])=>{total+=p.price*p.qty;count+=p.qty;return `<div class="item"><div><strong>${esc(p.name)}</strong><small>${esc(c)} · ${fmt(p.price)} × ${p.qty}</small></div><div class="right"><strong>${fmt(p.price*p.qty)}</strong><div><button class="mini" data-a="minus" data-c="${esc(c)}">−</button><button class="mini" data-a="plus" data-c="${esc(c)}">+</button><button class="mini" data-a="del" data-c="${esc(c)}">삭제</button></div></div></div>`}).join(''):'아직 스캔한 상품이 없습니다.';$('total').textContent=fmt(total);$('count').textContent=`${count}개 상품 · ${items.length}종류`}
+function addCode(c){c=String(c||'').trim();if(!c)return;$('code').value=c;let p=products[c];if(!p){status(`새 바코드 ${c}: 상품명과 가격을 등록해 주세요`,'bad');$('name').focus();return}if(!cart[c])cart[c]={...p,qty:0};cart[c].qty++;render();beep();status(`${p.name} 추가 · ${fmt(p.price)}`,'good')}
+function saveProduct(){let c=$('code').value.trim(),n=$('name').value.trim(),v=$('price').value;if(!c||!n||v===''||!Number.isFinite(Number(v))||Number(v)<0){status('바코드, 상품명, 올바른 가격을 입력해 주세요','bad');return false}products[c]={name:n,price:Number(v)};dbsave();status('상품 정보가 저장되었습니다.','good');return true}
+async function start(){if(running)return;if(!navigator.mediaDevices?.getUserMedia){status('카메라를 지원하지 않는 브라우저입니다. HTTPS로 접속해 주세요.','bad');return}try{status('카메라 연결 중…');let hints=new Map();hints.set(DecodeHintType.POSSIBLE_FORMATS,[BarcodeFormat.EAN_13,BarcodeFormat.EAN_8,BarcodeFormat.UPC_A,BarcodeFormat.UPC_E,BarcodeFormat.CODE_128,BarcodeFormat.CODE_39,BarcodeFormat.ITF,BarcodeFormat.CODABAR,BarcodeFormat.QR_CODE,BarcodeFormat.DATA_MATRIX,BarcodeFormat.PDF_417]);hints.set(DecodeHintType.TRY_HARDER,true);reader=new BrowserMultiFormatReader(hints,250);let cams=await BrowserMultiFormatReader.listVideoInputDevices();let cam=cams.find(x=>/back|rear|environment|후면/i.test(x.label))||cams[cams.length-1];controls=await reader.decodeFromVideoDevice(cam?.deviceId,$('video'),(result,err)=>{if(result){let c=result.getText(),now=Date.now();if(c!==last||now-lastTime>1200){last=c;lastTime=now;addCode(c)}}});running=true;$('start').disabled=true;$('stop').disabled=false;$('cammsg').textContent='바코드를 중앙 가이드 안에 맞춰 주세요';track=$('video').srcObject?.getVideoTracks?.()[0];$('torch').disabled=!track?.getCapabilities?.().torch;status('스캔 중 · 바코드를 가이드 안에 맞춰 주세요','good')}catch(e){status('카메라 시작 실패: 사이트 카메라 권한과 HTTPS 연결을 확인해 주세요.','bad')}}
+function stop(){try{controls?.stop()}catch{};try{$('video').srcObject?.getTracks().forEach(t=>t.stop())}catch{};controls=null;track=null;running=false;$('video').srcObject=null;$('start').disabled=false;$('stop').disabled=true;$('torch').disabled=true;$('cammsg').textContent='카메라가 정지되었습니다';status('카메라 정지됨')}
+$('start').onclick=start;$('stop').onclick=stop;
+$('torch').onclick=async()=>{try{let on=!track.getSettings().torch;await track.applyConstraints({advanced:[{torch:on}]});$('torch').textContent=on?'조명 끄기':'조명'}catch{status('이 기기는 카메라 조명 제어를 지원하지 않습니다.','bad')}};
+$('lookup').onclick=()=>$('manual').value.trim()&&addCode($('manual').value);$('manual').onkeydown=e=>{if(e.key==='Enter')addCode($('manual').value)};
+$('save').onclick=saveProduct;$('add').onclick=()=>{if(saveProduct()){let c=$('code').value.trim(),p=products[c],q=Math.max(1,Number($('qty').value)||1);if(!cart[c])cart[c]={...p,qty:0};cart[c].qty+=q;render();beep()}};
+$('cart').onclick=e=>{let b=e.target.closest('button[data-a]');if(!b)return;let c=b.dataset.c,a=b.dataset.a;if(a==='plus')cart[c].qty++;if(a==='minus')cart[c].qty--;if(a==='del'||cart[c].qty<=0)delete cart[c];render()};
+$('clear').onclick=()=>{if(confirm('현재 계산 내역을 초기화할까요?')){cart={};render()}};
+$('export').onclick=()=>{let u=URL.createObjectURL(new Blob([JSON.stringify(products,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='barcode-products.json';a.click();URL.revokeObjectURL(u)};
+$('import').onclick=()=>$('file').click();$('file').onchange=async e=>{try{let d=JSON.parse(await e.target.files[0].text());if(!d||Array.isArray(d)||typeof d!=='object')throw 0;products={...products,...d};dbsave();status('상품목록을 가져왔습니다.','good')}catch{status('올바른 JSON 상품목록 파일이 아닙니다.','bad')}e.target.value=''};
+$('delete').onclick=()=>{if(confirm('등록 상품을 모두 삭제할까요?')){products={};dbsave();status('상품목록을 삭제했습니다.')}};
+dbsave();render();
+</script></body></html>
